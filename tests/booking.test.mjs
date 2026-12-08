@@ -1,4 +1,5 @@
 import test from "node:test";
+import {readFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 import { bookingConfiguration, publicConfiguration, nativeBookingLink, validateCatalog } from "../src/booking.mjs";
 import { projectServices, configureBooking } from "../scripts/booking-config.mjs";
@@ -21,11 +22,11 @@ test("Configuración pública rechaza credenciales, URL insegura y slugs parcial
   assert.throws(()=>publicConfiguration({...env,BARBERIA_OS_BRANCH_SLUG:"../a1"}));
 });
 test("CTA general y específico usan sólo tenant público y slug validado",()=>{
-  const general=new URL(nativeBookingLink(undefined,config));
-  assert.equal(general.pathname,"/book/fixture-a/a1");
+  const general=new URL(nativeBookingLink(undefined,config),"https://1717barber.vercel.app");
+  assert.equal(general.pathname,"/reservar");
   assert.equal(general.searchParams.get("source"),"website");
   assert.equal(general.searchParams.has("service"),false);
-  assert.equal(new URL(nativeBookingLink("cut",config)).searchParams.get("service"),"cut");
+  assert.equal(new URL(nativeBookingLink("cut",config),"https://1717barber.vercel.app").searchParams.get("service"),"cut");
   assert.throws(()=>nativeBookingLink("missing",config),/inexistente/);
   assert.equal(nativeBookingLink("rulos",config),null);
   assert.equal(nativeBookingLink(),null);
@@ -90,13 +91,22 @@ test("Render configurado mantiene canonical, CTA específico y consulta de rulos
     assert.equal(serviceBookingLink("corte"),"/reservar?service=cut");
     assert.match(serviceBookingLink("rulos"),/^https:\/\/wa\.me\//);
     const booking=renderPage("reservar","https://1717barber.vercel.app");
-    assert.ok(booking.includes('href="https://crm.fixture.invalid/book/fixture-a/a1?source=website"'));
+    assert.ok(booking.includes('href="/reservar?service=cut&amp;source=website"'));
+    assert.doesNotMatch(booking,/https:\/\/crm\.fixture\.invalid/);
     assert.ok(booking.includes("service=cut&amp;source=website"));
     assert.ok(booking.includes('rel="canonical" href="https://1717barber.vercel.app/reservar"'));
     const home=renderPage("home");assert.ok(home.includes('href="/reservar?service=cut"'));
-    assert.ok(booking.includes('data-booking data-origin="https://crm.fixture.invalid"'));
+    assert.ok(booking.includes('data-booking data-organization="fixture-a"'));
     assert.doesNotMatch(home+booking,/cal\.com|serviceEvents|Round Robin|service_role|BOOKING_GATEWAY_SECRET/);
   } finally { services.splice(0,services.length,...original);Object.assign(bookingConfiguration,previous); }
+});
+test("La landing de producción sólo reenvía las tres rutas públicas",async()=>{
+  const config=JSON.parse(await readFile(new URL("../vercel.json",import.meta.url),"utf8"));
+  assert.deepEqual(config.rewrites.map(r=>r.source),["catalog","availability","booking"].map(path=>"/api/reservas/"+path));
+  for (const route of config.rewrites) {
+    assert.deepEqual(route.has,[{type:"host",value:"1717barber\\.vercel\\.app"}]);
+    assert.equal(new URL(route.destination).pathname,route.source.replace("/api/reservas/","/api/public/"));
+  }
 });
 test("Build consulta exclusivamente catálogo público y falla ante errores",async()=>{
   await assert.rejects(()=>configureBooking(env,async url=>{

@@ -5,13 +5,15 @@ const root = resolve("dist"),
   port = Number(process.env.PORT || 4174);
 const vercel = JSON.parse(await readFile("vercel.json", "utf8"));
 const securityHeaders = Object.fromEntries(vercel.headers.find(rule => rule.source === "/(.*)" && !rule.has).headers.map(h => [h.key, h.value]));
-// Local staging QA may call a local CRM. Production CSP remains fixed to the
-// reviewed public CRM origin; no URL supplied by a request can extend it.
-if(process.env.QA_BOOKING_ORIGIN) {
-  const u=new URL(process.env.QA_BOOKING_ORIGIN);
-  if(!["localhost","127.0.0.1"].includes(u.hostname))throw Error("Local QA origin required");
-  securityHeaders["Content-Security-Policy"]=securityHeaders["Content-Security-Policy"].replace("connect-src 'self'",`connect-src 'self' ${u.origin}`);
+const qaOrigin = process.env.QA_BOOKING_ORIGIN ? new URL(process.env.QA_BOOKING_ORIGIN) : null;
+if (qaOrigin && !["localhost","127.0.0.1"].includes(qaOrigin.hostname)) {
+  throw Error("Local QA origin required");
 }
+const reservationMethods = new Map([
+  ["/api/reservas/catalog", "GET"],
+  ["/api/reservas/availability", "GET"],
+  ["/api/reservas/booking", "POST"],
+]);
 const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -28,14 +30,29 @@ const types = {
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
+    if (qaOrigin && reservationMethods.get(url.pathname) === req.method) {
+      const target = new URL(url.pathname.replace("/api/reservas/", "/api/public/"), qaOrigin);
+      target.search = url.search;
+      const headers = new Headers();
+      if (req.headers.origin) headers.set("Origin", req.headers.origin);
+      if (req.headers["content-type"]) headers.set("Content-Type", req.headers["content-type"]);
+      const upstream = await fetch(target, {
+        method: req.method, headers, redirect: "error", signal: AbortSignal.timeout(15000),
+        ...(req.method === "POST" ? {body:req,duplex:"half"} : {}),
+      });
+      res.writeHead(upstream.status, {
+        "Content-Type": upstream.headers.get("content-type") || "application/json",
+        "Cache-Control": "private, no-store",
+      });
+      return res.end(Buffer.from(await upstream.arrayBuffer()));
+    }
     let path = resolve(root, "." + decodeURIComponent(url.pathname));
     if (path !== root && !path.startsWith(root + sep)) {
       res.writeHead(403);
       return res.end();
     }
     if ((await stat(path)).isDirectory()) path = resolve(path, "index.html");
-    let body = await readFile(path);
-    if(process.env.QA_BOOKING_ORIGIN && extname(path)===".html") body=Buffer.from(body.toString().replaceAll("https://barberia-crm-kappa.vercel.app",new URL(process.env.QA_BOOKING_ORIGIN).origin));
+    const body = await readFile(path);
     res.writeHead(200, {
       "Content-Type": types[extname(path)] || "application/octet-stream",
       ...securityHeaders,

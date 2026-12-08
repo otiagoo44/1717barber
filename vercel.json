@@ -3,6 +3,23 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/api/reservas/catalog",
+      "has": [{ "type": "host", "value": "1717barber\\.vercel\\.app" }],
+      "destination": "https://barberia-crm-kappa.vercel.app/api/public/catalog"
+    },
+    {
+      "source": "/api/reservas/availability",
+      "has": [{ "type": "host", "value": "1717barber\\.vercel\\.app" }],
+      "destination": "https://barberia-crm-kappa.vercel.app/api/public/availability"
+    },
+    {
+      "source": "/api/reservas/booking",
+      "has": [{ "type": "host", "value": "1717barber\\.vercel\\.app" }],
+      "destination": "https://barberia-crm-kappa.vercel.app/api/public/booking"
+    }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",
@@ -14,7 +31,7 @@
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self' https://barberia-crm-kappa.vercel.app; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'none'" }
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'none'" }
       ]
     },
     {

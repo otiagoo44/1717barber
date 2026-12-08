@@ -14,7 +14,7 @@ const fixture={slug:"1717-barberia",name:"17:17 Barbería",currency:"PYG",websit
 let mockRequests=[];
 async function mock(page,{catalogFailure=false,conflict=false,availabilityFailure=false}={}) {
  mockRequests=[];
- await page.route("**/api/public/**",async route=>{
+ await page.route("**/api/reservas/**",async route=>{
   const request=route.request(),url=new URL(request.url()),headers={"Access-Control-Allow-Origin":"http://127.0.0.1:4174","Content-Type":"application/json"};
   if(request.method()==="OPTIONS")return route.fulfill({status:204,headers:{...headers,"Access-Control-Allow-Methods":"POST","Access-Control-Allow-Headers":"content-type"}});
   if(url.pathname.endsWith("catalog"))return route.fulfill({status:catalogFailure?503:200,headers,json:catalogFailure?{error:"Unavailable"}:fixture});
@@ -61,7 +61,7 @@ for(const width of [390,1440]) test(`five steps, assigned professional, optional
  await page.screenshot({path:`${root}/review-${width}.png`,fullPage:true});
  expect((await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze()).violations).toEqual([]);
  let lost=false;const sent=[];
- await page.route("**/api/public/booking",async route=>{
+ await page.route("**/api/reservas/booking",async route=>{
   if(route.request().method()!=="POST")return route.fallback();
   sent.push(route.request().postDataJSON());
   if(!lost){lost=true;if(real){const r=await route.fetch();expect(r.status()).toBe(201);}return route.abort("failed");}
@@ -98,7 +98,7 @@ test("consultations stay separate, native fallback works without JS, errors and 
  await page.keyboard.press("Escape");await expect(page.getByRole("dialog")).not.toBeVisible();expect(mockRequests).toHaveLength(0);
  await page.emulateMedia({reducedMotion:"reduce"});
  const context=await browser.newContext({javaScriptEnabled:false});const noJS=await context.newPage();await noJS.goto("http://127.0.0.1:4174/reservar");
- await expect(noJS.locator('[data-booking-backup]')).toBeVisible();await expect(noJS.locator('[data-booking-backup] a[href*="/book/"]').first()).toBeVisible();await context.close();
+ await expect(noJS.locator('[data-booking-backup]')).toBeVisible();await expect(noJS.locator('[data-booking-backup] a[href*="/reservar?service="]').first()).toBeVisible();await context.close();
 });
 test("catalog/availability errors retain fallback, conflict asks for a fresh slot",async({page})=>{
  await mock(page,{catalogFailure:true});await page.goto("/reservar");await expect(page.getByRole("heading",{name:"No pudimos cargar la agenda"})).toBeVisible();await expect(page.locator('[data-native-fallback]')).toBeVisible();
@@ -125,7 +125,7 @@ test("real staging: exact CORS, same-key concurrency, competing bookings, consul
 test("a throttled retry after an ambiguous response keeps the original request locked",async({page})=>{
  await mock(page);await enter(page,{date:fixtureDate});
  const sent=[];
- await page.route("**/api/public/booking",async route=>{
+ await page.route("**/api/reservas/booking",async route=>{
   if(route.request().method()!=="POST")return route.fallback();
   sent.push(route.request().postDataJSON());
   if(sent.length===1)return route.abort("failed");
