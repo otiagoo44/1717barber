@@ -52,8 +52,8 @@ export function nativeBookingLink(serviceSlug, configuration = bookingConfigurat
     if (service.consultation_required) return null;
     if (service.composition_mode && service.composition_mode !== "standalone" && !service.base_service_slug) return null;
   }
-  const url = new URL(`/book/${encodeURIComponent(configuration.organizationSlug)}/${encodeURIComponent(configuration.branchSlug)}`, configuration.publicUrl);
+  const url = new URL("/reservar", "https://landing.invalid");
   if (serviceSlug !== undefined) url.searchParams.set("service", serviceSlug);
   url.searchParams.set("source", "website");
-  return url.href;
+  return url.pathname + url.search;
 }

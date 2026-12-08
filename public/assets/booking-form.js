@@ -3,7 +3,7 @@ import {escapeHtml as e, bookable, liveBranch, validCustomer, normalizePhone, lo
 const root = document.querySelector("[data-booking]");
 if(root) start(root);
 function start(root) {
-  const {origin, organization, branch:branchSlug, consult} = root.dataset;
+  const {organization, branch:branchSlug, consult} = root.dataset;
   const body = root.querySelector("[data-booking-body]"), error = root.querySelector("[data-booking-error]");
   const backup = document.querySelector("[data-booking-backup]"), fallback = root.querySelector("[data-native-fallback]");
   const storeKey = `1717-booking:${organization}:${branchSlug}`;
@@ -23,7 +23,7 @@ function start(root) {
     if(backup) backup.hidden=Boolean(operation || receipt);
   }
   async function api(resource, query, payload, signal) {
-    const url=new URL(`/api/public/${resource}`,origin);
+    const url=new URL(`/api/reservas/${resource}`,location.origin);
     if(query) url.search=new URLSearchParams(query);
     const response=await fetch(url,{method:payload?"POST":"GET",credentials:"omit",redirect:"error",cache:"no-store",signal:signal || AbortSignal.timeout(18000),headers:payload?{"Content-Type":"application/json"}:{},...(payload?{body:JSON.stringify(payload)}:{})});
     if(!response.headers.get("content-type")?.includes("application/json")) throw Error("El local no respondió correctamente.");
